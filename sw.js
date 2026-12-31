@@ -1,5 +1,5 @@
 // Mudou qualquer arquivo? Aumente o número: é ele que faz o iPhone baixar a versão nova.
-const V='minha-saude-v1';
+const V='minha-saude-v2';
 const ARQ=['./','index.html','nuvem.js','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png','lib/jspdf/2.5.1/jspdf.umd.min.js','lib/pdf.js/3.11.174/pdf.min.js','lib/pdf.js/3.11.174/pdf.worker.min.js'];
 const baixa=()=>caches.open(V).then(c=>c.addAll(ARQ.map(u=>new Request(u,{cache:'reload'}))));
 self.addEventListener('install',e=>e.waitUntil(baixa().then(()=>self.skipWaiting())));

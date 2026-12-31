@@ -50,7 +50,7 @@ async function sinc(){if(!tok)return;if(on){denovo=true;return}on=true;avisa();
   on=false;avisa();clearTimeout(tm);
   if(denovo){denovo=false;return agenda(1500)}
   if(erro=='chave'||erro=='permissao'||document.hidden)return;
-  if(erro)agenda(30000);else if(Object.values(S.jobs).some(j=>j.est=='enviado'))agenda(15000)}
+  if(erro)agenda(30000);else if(Object.values(S.jobs).some(j=>j.est=='enviado'))agenda(Object.values(S.jobs).some(j=>Date.now()-j.env<18e4)?6000:30000)}
 const agenda=ms=>{clearTimeout(tm);tm=setTimeout(sinc,ms)};
 addEventListener('online',()=>agenda(300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)agenda(300);else if(Object.keys(S.sujo||{}).length)sinc()});
 const guarda=(p,d)=>{const id=p.split('/').pop();S.docs[id]={t:Date.now(),d};(S.sujo??={})[id]=1;grava();agenda(6000);if(erro=='cheio')throw 0};
