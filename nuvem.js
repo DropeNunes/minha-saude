@@ -1,8 +1,11 @@
 // Guarda tudo no aparelho e sincroniza com um repositório privado do GitHub.
 // Também leva os pedidos ao Claude: vão para fila/, uma tarefa na nuvem responde em respostas/.
 (()=>{
-const DONO='DropeNunes',REPO='minha-saude-dados',API=`https://api.github.com/repos/${DONO}/${REPO}`,K='saude.nuvem',KT='saude.chave';
-let S={docs:{},jobs:{},sha:null,visto:0},tok='',on=false,erro='',tm=0,cb=null,denovo=false;const espera={};
+const DONO='DropeNunes',REPO='minha-saude-dados',API=`https://api.github.com/repos/${DONO}/${REPO}`,KP='saude.perfil',KL='saude.perfis',KT='saude.chave';
+let S={docs:{},jobs:{},sha:null,visto:0},tok='',on=false,erro='',tm=0,cb=null,denovo=false;const espera={};let PF='a',LP={l:[]},esc0=false;
+try{esc0=!!localStorage.getItem(KP);PF=localStorage.getItem(KP)||'a';LP=JSON.parse(localStorage.getItem(KL)||'null')||LP}catch{}
+// O perfil "a" usa os nomes antigos; os outros ganham um sufixo e um arquivo próprio.
+const suf=PF=='a'?'':'.'+PF,K='saude.nuvem'+suf,ARQ=PF=='a'?'dados.json':`dados-${PF}.json`;
 try{S={...S,...JSON.parse(localStorage.getItem(K)||'{}')};tok=localStorage.getItem(KT)||''}catch{}
 const grava=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch{erro='cheio'}};
 const avisa=()=>dispatchEvent(new Event('nuvem'));
@@ -15,7 +18,8 @@ async function gh(p,o={}){let r;try{r=await fetch(API+p,{method:o.m||'GET',cache
 const emite=()=>cb?.({docs:Object.entries(S.docs).filter(([,x])=>x.d).map(([id,x])=>({id,data:()=>x.d})),metadata:{fromCache:false}});
 
 async function dados(){for(let v=0;;v++){
-  const L=await gh('/contents/'),f=L.find(x=>x.name=='dados.json');let R=null;
+  const L=await gh('/contents/'),f=L.find(x=>x.name==ARQ),pl=L.find(x=>x.name=='perfis.json');let R=null;
+  if(pl&&pl.sha!=LP.sha){try{const l=JSON.parse(await gh('/git/blobs/'+pl.sha,{raw:1}));if(Array.isArray(l)){LP={sha:pl.sha,l:l.filter(x=>/^[a-z0-9]{1,12}$/.test(x?.id)&&x.nome)};localStorage.setItem(KL,JSON.stringify(LP))}}catch(e){if(e?.code)throw e}}
   if(f&&f.sha!=S.sha){try{R=JSON.parse(await gh('/git/blobs/'+f.sha,{raw:1})).docs}catch(e){if(e?.code)throw e;throw{code:'arquivo'}}
     const ini=!S.sha;let mudou=false;S.sujo=S.sujo||{};
     for(const id in R){const a=S.docs[id],r=R[id];if(!a||ini||r.t>a.t){if(!a||a.t!=r.t){S.docs[id]=r;mudou=true}delete S.sujo[id]}}
@@ -24,7 +28,7 @@ async function dados(){for(let v=0;;v++){
   if(!f)S.sujo=Object.fromEntries(Object.keys(S.docs).map(i=>[i,1]));
   const s=Object.keys(S.sujo||{});if(!s.length)return;
   const foto=Object.fromEntries(s.map(i=>[i,S.docs[i]?.t]));
-  try{const r=await gh('/contents/dados.json',{m:'PUT',b:{message:'Atualiza dados',content:b64t(JSON.stringify({v:1,docs:S.docs})),...(f?{sha:f.sha}:{})}});
+  try{const r=await gh('/contents/'+ARQ,{m:'PUT',b:{message:'Atualiza dados',content:b64t(JSON.stringify({v:1,docs:S.docs})),...(f?{sha:f.sha}:{})}});
     S.sha=r.content.sha;for(const i in foto)if(S.docs[i]?.t==foto[i])delete S.sujo[i];grava();return}
   catch(e){if(e.code!='conflito'||v>3)throw e;await new Promise(r=>setTimeout(r,600+v*900))}}}
 
@@ -55,7 +59,8 @@ const agenda=ms=>{clearTimeout(tm);tm=setTimeout(sinc,ms)};
 addEventListener('online',()=>agenda(300));document.addEventListener('visibilitychange',()=>{if(!document.hidden)agenda(300);else if(Object.keys(S.sujo||{}).length)sinc()});
 const guarda=(p,d)=>{const id=p.split('/').pop();S.docs[id]={t:Date.now(),d};(S.sujo??={})[id]=1;grava();agenda(6000);if(erro=='cheio')throw 0};
 
-window.nuvem={ligado:()=>!!tok,estado:()=>({on,erro,visto:S.visto,falta:Object.keys(S.sujo||{}).length,fila:Object.values(S.jobs).length}),sinc,
+window.nuvem={suf,perfil:PF,perfis:()=>LP.l,escolhido:()=>esc0,
+  async troca(id,fica){localStorage.setItem(KP,id);esc0=true;if(fica)return;if(tok&&navigator.onLine&&(Object.keys(S.sujo||{}).length||Object.values(S.jobs).some(j=>j.est=='novo'))){for(let i=0;i<40&&on;i++)await new Promise(r=>setTimeout(r,200));await Promise.race([sinc(),new Promise(r=>setTimeout(r,8000))])}location.hash='inicio';location.reload()},ligado:()=>!!tok,estado:()=>({on,erro,visto:S.visto,falta:Object.keys(S.sujo||{}).length,fila:Object.values(S.jobs).length}),sinc,
   async liga(t){t=t.trim();const a=tok;tok=t;try{const r=await gh('');if(!r.private)throw{code:'publico'};await gh('/issues?per_page=1');localStorage.setItem(KT,t);erro='';navigator.storage?.persist?.();await sinc();if(erro)throw{code:erro}}catch(e){if(e.code!='rede'||!a)tok=a;if(!a)localStorage.removeItem(KT);throw e}},
   desliga(){tok='';localStorage.removeItem(KT);avisa()},
   job:c=>Object.values(S.jobs).find(j=>j.chave==c),
